@@ -1,0 +1,92 @@
+[
+    {
+        "date": "09-12-2026 09:34 PM",
+        "spending": 70.0,
+        "carbon": 0.29000000000000004,
+        "waste": 25.0,
+        "green_score": 58.4,
+        "products": [
+            {
+                "Product": "Plastic Water Bottle",
+                "Quantity": 1,
+                "Unit Price": 20.0,
+                "Total Price": 20.0,
+                "Carbon Impact": 0.15,
+                "Packaging Waste": 15,
+                "Eco_Alternative": "Reusable Water Bottle"
+            },
+            {
+                "Product": "Banana",
+                "Quantity": 1,
+                "Unit Price": 40.0,
+                "Total Price": 40.0,
+                "Carbon Impact": 0.12,
+                "Packaging Waste": 5,
+                "Eco_Alternative": "Local Grown Bananas"
+            },
+            {
+                "Product": "Paper Bag",
+                "Quantity": 1,
+                "Unit Price": 10.0,
+                "Total Price": 10.0,
+                "Carbon Impact": 0.02,
+                "Packaging Waste": 5,
+                "Eco_Alternative": "Reusable Cloth Bag"
+            }
+        ]
+    },
+    {
+        "date": "10-12-2026 06:37 PM",
+        "spending": 100.0,
+        "carbon": 0.75,
+        "waste": 75.0,
+        "green_score": 30.0,
+        "products": [
+            {
+                "Product": "Plastic Water Bottle",
+                "Quantity": 1,
+                "Unit Price": 20.0,
+                "Total Price": 20.0,
+                "Carbon Impact": 0.15,
+                "Packaging Waste": 15,
+                "Eco_Alternative": "Reusable Water Bottle"
+            },
+            {
+                "Product": "Plastic Water Bottle",
+                "Quantity": 1,
+                "Unit Price": 20.0,
+                "Total Price": 20.0,
+                "Carbon Impact": 0.15,
+                "Packaging Waste": 15,
+                "Eco_Alternative": "Reusable Water Bottle"
+            },
+            {
+                "Product": "Plastic Water Bottle",
+                "Quantity": 1,
+                "Unit Price": 20.0,
+                "Total Price": 20.0,
+                "Carbon Impact": 0.15,
+                "Packaging Waste": 15,
+                "Eco_Alternative": "Reusable Water Bottle"
+            },
+            {
+                "Product": "Plastic Water Bottle",
+                "Quantity": 1,
+                "Unit Price": 20.0,
+                "Total Price": 20.0,
+                "Carbon Impact": 0.15,
+                "Packaging Waste": 15,
+                "Eco_Alternative": "Reusable Water Bottle"
+            },
+            {
+                "Product": "Plastic Water Bottle",
+                "Quantity": 1,
+                "Unit Price": 20.0,
+                "Total Price": 20.0,
+                "Carbon Impact": 0.15,
+                "Packaging Waste": 15,
+                "Eco_Alternative": "Reusable Water Bottle"
+            }
+        ]
+    }
+]

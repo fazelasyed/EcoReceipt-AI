@@ -1,0 +1,281 @@
+
+/* =========================================
+   EcoReceipt AI - Premium Green Theme
+   ========================================= */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+
+/* =========================================
+   GLOBAL APP
+   ========================================= */
+
+.stApp {
+    background: #F5F7F2;
+    font-family: 'Inter', sans-serif;
+    color: #243B2F;
+}
+
+html, body, [class*="css"] {
+    font-family: 'Inter', sans-serif;
+}
+
+
+/* =========================================
+   MAIN CONTENT
+   ========================================= */
+
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+    max-width: 1250px;
+}
+
+
+/* =========================================
+   SIDEBAR
+   ========================================= */
+
+[data-testid="stSidebar"] {
+    background: #123D2B;
+}
+
+[data-testid="stSidebar"] * {
+    color: #FFFFFF;
+}
+
+[data-testid="stSidebar"] label {
+    color: #FFFFFF !important;
+    font-weight: 600;
+}
+
+[data-testid="stSidebar"] [data-testid="stRadio"] label {
+    color: #FFFFFF !important;
+}
+
+
+/* =========================================
+   HEADINGS
+   ========================================= */
+
+h1, h2, h3 {
+    color: #173F2D !important;
+    font-weight: 700 !important;
+}
+
+h1 {
+    font-size: 2.2rem;
+}
+
+h2 {
+    font-size: 1.6rem;
+}
+
+h3 {
+    font-size: 1.2rem;
+}
+
+
+/* =========================================
+   PARAGRAPHS
+   ========================================= */
+
+p {
+    line-height: 1.65;
+    color: #475569;
+}
+
+
+/* =========================================
+   BUTTONS
+   ========================================= */
+
+.stButton > button,
+.stDownloadButton > button {
+    background: #198754;
+    color: #FFFFFF !important;
+    border: none;
+    border-radius: 10px;
+    padding: 0.6rem 1.2rem;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+.stButton > button:hover,
+.stDownloadButton > button:hover {
+    background: #126B40;
+    color: #FFFFFF !important;
+    border: none;
+    transform: translateY(-1px);
+}
+
+.stButton > button:focus,
+.stDownloadButton > button:focus {
+    box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.2);
+}
+
+
+/* =========================================
+   METRIC CARDS
+   ========================================= */
+
+[data-testid="stMetric"] {
+    background: #FFFFFF;
+    border: 1px solid #E5EBE3;
+    padding: 20px;
+    border-radius: 16px;
+    box-shadow: 0 3px 12px rgba(20, 60, 35, 0.05);
+}
+
+[data-testid="stMetricLabel"] {
+    color: #64748B;
+    font-weight: 600;
+}
+
+[data-testid="stMetricValue"] {
+    color: #176B3A;
+    font-weight: 800;
+}
+
+
+/* =========================================
+   INPUT FIELDS
+   ========================================= */
+
+.stTextInput input,
+.stNumberInput input,
+.stTextArea textarea {
+    border-radius: 9px;
+    border: 1px solid #DCE5DC;
+    background: #FFFFFF;
+}
+
+.stTextInput input:focus,
+.stNumberInput input:focus,
+.stTextArea textarea:focus {
+    border-color: #198754;
+    box-shadow: 0 0 0 2px rgba(25, 135, 84, 0.12);
+}
+
+
+/* =========================================
+   SELECT BOX
+   ========================================= */
+
+[data-baseweb="select"] {
+    border-radius: 9px;
+}
+
+
+/* =========================================
+   DATAFRAME
+   ========================================= */
+
+[data-testid="stDataFrame"] {
+    border: 1px solid #E5EBE3;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+
+/* =========================================
+   FILE UPLOADER
+   ========================================= */
+
+[data-testid="stFileUploader"] {
+    background: #FFFFFF;
+    border: 1px dashed #198754;
+    border-radius: 14px;
+    padding: 15px;
+}
+
+
+/* =========================================
+   PROGRESS BAR
+   ========================================= */
+
+[data-testid="stProgressBar"] > div {
+    background: #DCEFE2;
+    border-radius: 20px;
+}
+
+[data-testid="stProgressBar"] > div > div {
+    background: #198754;
+    border-radius: 20px;
+}
+
+
+/* =========================================
+   ALERT MESSAGES
+   ========================================= */
+
+[data-testid="stAlert"] {
+    border-radius: 12px;
+}
+
+
+/* =========================================
+   EXPANDER
+   ========================================= */
+
+[data-testid="stExpander"] {
+    background: #FFFFFF;
+    border: 1px solid #E5EBE3;
+    border-radius: 12px;
+}
+
+
+/* =========================================
+   DIVIDERS
+   ========================================= */
+
+hr {
+    border-color: #E3EAE2;
+}
+
+
+/* =========================================
+   SCROLLBAR
+   ========================================= */
+
+::-webkit-scrollbar {
+    width: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: #F5F7F2;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #A7C8B0;
+    border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #198754;
+}
+
+
+/* =========================================
+   RESPONSIVE DESIGN
+   ========================================= */
+
+@media screen and (max-width: 768px) {
+
+    .block-container {
+        padding: 1rem;
+    }
+
+    h1 {
+        font-size: 1.8rem;
+    }
+
+    h2 {
+        font-size: 1.4rem;
+    }
+
+    [data-testid="stMetric"] {
+        padding: 12px;
+    }
+
+}
