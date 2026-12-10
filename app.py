@@ -7,9 +7,16 @@ import os
 import json
 
 from datetime import datetime
-from xml.sax.saxutils import escape
-from PIL import Image
 from io import BytesIO
+from xml.sax.saxutils import escape
+
+from PIL import Image, ImageEnhance, ImageFilter, ImageOps
+
+try:
+    import fitz
+    PDF_AVAILABLE = True
+except ImportError:
+    PDF_AVAILABLE = False
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -23,20 +30,22 @@ from reportlab.platypus import (
     TableStyle
 )
 
-# ==================================================
-# 1. PAGE SETTINGS
-# ==================================================
+
+# ==========================================================
+# 1. PAGE CONFIGURATION
+# ==========================================================
 
 st.set_page_config(
-    page_title="EcoReceipt AI",
+    page_title="EcoReceipt AI | Sustainable Shopping",
     page_icon="🌱",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# ==================================================
+
+# ==========================================================
 # 2. PROJECT PATHS
-# ==================================================
+# ==========================================================
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -45,109 +54,130 @@ HISTORY_FILE = os.path.join(
     "receipt_history.json"
 )
 
-# ==================================================
-# 3. PREMIUM CSS THEME
-# ==================================================
+
+# ==========================================================
+# 3. TESSERACT CONFIGURATION
+# ==========================================================
+
+TESSERACT_PATH = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+
+if os.path.exists(TESSERACT_PATH):
+    pytesseract.pytesseract.tesseract_cmd = TESSERACT_PATH
+
+
+# ==========================================================
+# 4. PROFESSIONAL DESIGN
+# ==========================================================
 
 st.markdown("""
 <style>
 
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
+:root {
+    --primary: #176B45;
+    --dark: #103D2C;
+    --light: #F3F8F4;
+    --accent: #DDF3E4;
+    --text: #193B2B;
+    --muted: #718477;
+}
+
 .stApp {
-    background: #F5F7F2;
+    background: #F4F7F4;
     font-family: 'Inter', sans-serif;
+    color: var(--text);
 }
 
 .block-container {
-    padding-top: 2rem;
+    max-width: 1350px;
+    padding-top: 1.8rem;
     padding-bottom: 3rem;
-    max-width: 1250px;
 }
 
 [data-testid="stSidebar"] {
-    background: #123D2B;
+    background: linear-gradient(180deg, #103D2C 0%, #176B45 100%);
+}
+
+[data-testid="stSidebarNav"] {
+    display: none !important;
 }
 
 [data-testid="stSidebar"] * {
     color: white;
 }
 
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {
+    color: #D6E9DC;
+}
+
 h1, h2, h3 {
     color: #173F2D !important;
-    font-weight: 700 !important;
+    font-weight: 750 !important;
 }
 
 [data-testid="stMetric"] {
     background: white;
-    border: 1px solid #E5EBE3;
-    padding: 20px;
-    border-radius: 16px;
-    box-shadow: 0 3px 12px rgba(20,60,35,0.05);
+    padding: 21px;
+    border: 1px solid #E2EDE4;
+    border-radius: 17px;
+    box-shadow: 0 5px 18px rgba(20,60,35,0.045);
+}
+
+[data-testid="stMetricLabel"] {
+    color: #718477 !important;
+}
+
+[data-testid="stMetricValue"] {
+    color: #176B45 !important;
+    font-weight: 800;
 }
 
 .stButton > button,
 .stDownloadButton > button {
-    background: #198754;
+    background: linear-gradient(120deg, #176B45, #238653);
     color: white !important;
     border: none;
-    border-radius: 10px;
-    font-weight: 600;
-    padding: 0.6rem 1.2rem;
-    transition: 0.2s ease;
+    border-radius: 11px;
+    font-weight: 650;
+    padding: 0.65rem 1.3rem;
 }
 
 .stButton > button:hover,
 .stDownloadButton > button:hover {
-    background: #126B40;
-    color: white !important;
-}
-
-[data-testid="stDataFrame"] {
-    border: 1px solid #E5EBE3;
-    border-radius: 12px;
+    background: #104E32;
+    border: none;
 }
 
 [data-testid="stFileUploader"] {
     background: white;
-    border: 1px dashed #198754;
-    border-radius: 14px;
-    padding: 15px;
+    border: 1.5px dashed #78B991;
+    border-radius: 16px;
+    padding: 18px;
+}
+
+[data-testid="stDataFrame"] {
+    border: 1px solid #E2EDE4;
+    border-radius: 13px;
 }
 
 [data-testid="stExpander"] {
     background: white;
-    border: 1px solid #E5EBE3;
-    border-radius: 12px;
-}
-
-[data-testid="stProgressBar"] > div > div {
-    background: #198754;
-}
-
-.stTextInput input,
-.stNumberInput input,
-.stTextArea textarea {
-    border-radius: 9px;
+    border: 1px solid #E2EDE4;
+    border-radius: 13px;
 }
 
 hr {
-    border-color: #E3EAE2;
-}
-
-@media screen and (max-width: 768px) {
-    .block-container {
-        padding: 1rem;
-    }
+    border-color: #E2EDE4;
 }
 
 </style>
 """, unsafe_allow_html=True)
 
 
-# ==================================================
-# 4. PRODUCT DATABASE
-# ==================================================
+# ==========================================================
+# 5. PRODUCT DATABASE
+# ==========================================================
 
 products = {
     "Product": [
@@ -208,37 +238,42 @@ products = {
 df = pd.DataFrame(products)
 
 
-# ==================================================
-# 5. PRODUCT ALIASES
-# ==================================================
+# ==========================================================
+# 6. PRODUCT ALIASES
+# ==========================================================
 
 aliases = {
     "plastic water bottle": "Plastic Water Bottle",
     "water bottle": "Plastic Water Bottle",
+    "milk packet": "Milk Packet",
     "milk": "Milk Packet",
     "rice": "Rice",
+    "chips packet": "Chips Packet",
     "chips": "Chips Packet",
     "apple": "Apple",
+    "apples": "Apple",
     "banana": "Banana",
     "bananas": "Banana",
     "paper bag": "Paper Bag",
     "plastic bag": "Plastic Bag",
     "organic vegetables": "Organic Vegetables",
+    "vegetables": "Organic Vegetables",
     "bread": "Bread",
     "eggs": "Eggs",
     "egg": "Eggs",
     "tomatoes": "Tomatoes",
     "tomato": "Tomatoes",
     "onion": "Onion",
+    "onions": "Onion",
     "biscuit": "Biscuits",
     "biscuits": "Biscuits",
     "cooking oil": "Cooking Oil"
 }
 
 
-# ==================================================
-# 6. SESSION STATE
-# ==================================================
+# ==========================================================
+# 7. SESSION STATE
+# ==========================================================
 
 if "receipt_items" not in st.session_state:
     st.session_state["receipt_items"] = pd.DataFrame(
@@ -254,17 +289,19 @@ if "confirm_delete_history" not in st.session_state:
 if "next_page" not in st.session_state:
     st.session_state["next_page"] = "Home"
 
+if "editor_version" not in st.session_state:
+    st.session_state["editor_version"] = 0
 
-# ==================================================
-# 7. RECEIPT HISTORY FUNCTIONS
-# ==================================================
+
+# ==========================================================
+# 8. RECEIPT HISTORY FUNCTIONS
+# ==========================================================
 
 def load_receipt_history():
 
     if os.path.exists(HISTORY_FILE):
 
         try:
-
             with open(
                 HISTORY_FILE,
                 "r",
@@ -276,7 +313,6 @@ def load_receipt_history():
             return history if isinstance(history, list) else []
 
         except (json.JSONDecodeError, OSError):
-
             return []
 
     return []
@@ -297,111 +333,343 @@ def save_receipt_history(history):
         )
 
 
-# ==================================================
-# 8. OCR FUNCTION
-# ==================================================
+# ==========================================================
+# 9. IMAGE PREPROCESSING
+# ==========================================================
+
+def preprocess_receipt(image):
+
+    image = image.convert("RGB")
+
+    width, height = image.size
+
+    image = image.resize(
+        (width * 2, height * 2)
+    )
+
+    image = ImageOps.grayscale(image)
+
+    image = ImageEnhance.Contrast(
+        image
+    ).enhance(2.0)
+
+    image = image.filter(
+        ImageFilter.SHARPEN
+    )
+
+    return image
+
+
+# ==========================================================
+# 10. OCR SCANNING FUNCTION
+# ==========================================================
 
 def scan_receipt(image):
 
-    tesseract_path = (
-        r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+    processed_image = preprocess_receipt(image)
+
+    # Preserve line breaks.
+    # Product extraction needs individual receipt lines.
+    line_text = pytesseract.image_to_string(
+        processed_image,
+        lang="eng",
+        config="--oem 3 --psm 6"
     )
 
-    if os.path.exists(tesseract_path):
+    return line_text
 
-        pytesseract.pytesseract.tesseract_cmd = (
-            tesseract_path
+
+# ==========================================================
+# 11. PDF RECEIPT OCR
+# ==========================================================
+
+def scan_pdf_receipt(uploaded_file):
+
+    if not PDF_AVAILABLE:
+
+        raise ImportError(
+            "PDF scanning requires PyMuPDF. "
+            "Install it using: pip install pymupdf"
         )
 
-    return pytesseract.image_to_string(
-        image,
-        lang="eng"
+    pdf_bytes = uploaded_file.getvalue()
+
+    document = fitz.open(
+        stream=pdf_bytes,
+        filetype="pdf"
     )
 
+    all_text = []
 
-# ==================================================
-# 9. PRODUCT EXTRACTION
-# ==================================================
+    for page_number in range(len(document)):
+
+        page = document.load_page(page_number)
+
+        page_text = page.get_text("text")
+
+        if len(page_text.strip()) >= 15:
+
+            all_text.append(page_text)
+
+        else:
+
+            pix = page.get_pixmap(
+                matrix=fitz.Matrix(2, 2),
+                alpha=False
+            )
+
+            image = Image.frombytes(
+                "RGB",
+                [pix.width, pix.height],
+                pix.samples
+            )
+
+            page_text = scan_receipt(image)
+
+            all_text.append(page_text)
+
+    document.close()
+
+    return "\n".join(all_text)
+
+
+# ==========================================================
+# 12. CORRECTED PRODUCT EXTRACTION FUNCTION
+# ==========================================================
 
 def extract_products(text):
 
     rows = []
 
-    for line in text.splitlines():
+    if not text:
+        return rows
 
-        lower = line.lower()
+    # Important:
+    # Do NOT remove line breaks.
+    # Each receipt line must be checked separately.
 
-        matched = None
-        matched_alias = None
+    receipt_lines = text.splitlines()
 
-        for alias in sorted(
-            aliases,
-            key=len,
-            reverse=True
+    sorted_aliases = sorted(
+        aliases.keys(),
+        key=len,
+        reverse=True
+    )
+
+    ignored_words = [
+        "subtotal",
+        "grand total",
+        "total amount",
+        "total",
+        "gst",
+        "cgst",
+        "sgst",
+        "igst",
+        "tax",
+        "discount",
+        "cash",
+        "change",
+        "balance",
+        "payment",
+        "invoice",
+        "receipt",
+        "date",
+        "time",
+        "phone",
+        "mobile",
+        "address",
+        "cashier",
+        "customer",
+        "amount paid",
+        "gstin",
+        "transaction",
+        "thank you",
+        "order no",
+        "bill no",
+        "invoice no",
+        "upi",
+        "pin code"
+    ]
+
+    number_pattern = r"\d+(?:[.,]\d{1,2})?"
+
+    for line in receipt_lines:
+
+        line = line.strip()
+
+        if not line:
+            continue
+
+        lower_line = line.lower()
+
+        # Ignore receipt headers and totals
+        if any(
+            word in lower_line
+            for word in ignored_words
         ):
-
-            if re.search(
-                r"\b" + re.escape(alias) + r"\b",
-                lower
-            ):
-
-                matched = aliases[alias]
-                matched_alias = alias
-                break
-
-        if not matched:
             continue
 
-        tail = lower.split(
-            matched_alias,
-            1
-        )[-1]
+        # --------------------------------------
+        # Find product name in THIS line only
+        # --------------------------------------
 
-        numbers = re.findall(
-            r"\d+(?:[.,]\d{1,2})?",
-            tail
-        )
+        matched_product = None
+        matched_end = None
 
-        if not numbers:
-            continue
+        for alias in sorted_aliases:
 
-        amount = float(
-            numbers[-1].replace(",", ".")
-        )
-
-        quantity = 1
-
-        if len(numbers) >= 2:
-
-            possible_qty = float(
-                numbers[-2].replace(",", ".")
+            pattern = (
+                r"(?<![a-z])"
+                + re.escape(alias)
+                + r"(?![a-z])"
             )
 
+            match = re.search(
+                pattern,
+                lower_line
+            )
+
+            if match:
+
+                matched_product = aliases[alias]
+                matched_end = match.end()
+                break
+
+        # Ignore lines without known products
+        if matched_product is None:
+            continue
+
+        # --------------------------------------
+        # Extract numbers from the same line
+        # after the product name
+        # --------------------------------------
+
+        remaining_text = line[matched_end:]
+
+        numbers = re.findall(
+            number_pattern,
+            remaining_text
+        )
+
+        try:
+
+            values = [
+                float(value.replace(",", "."))
+                for value in numbers
+            ]
+
+        except ValueError:
+            continue
+
+        quantity = 1
+        unit_price = 0.0
+
+        # --------------------------------------
+        # Three values: Quantity, Rate, Amount
+        # Example: Rice 2 50 100
+        # --------------------------------------
+
+        if len(values) >= 3:
+
+            possible_qty = values[0]
+            possible_rate = values[-2]
+            possible_amount = values[-1]
+
             if (
-                1 <= possible_qty <= 50
+                possible_qty > 0
                 and possible_qty.is_integer()
+                and possible_qty <= 100
             ):
 
                 quantity = int(possible_qty)
 
-        if amount < 0:
+                if abs(
+                    quantity * possible_rate
+                    - possible_amount
+                ) <= max(
+                    2,
+                    possible_amount * 0.05
+                ):
+
+                    unit_price = possible_rate
+
+                else:
+
+                    unit_price = round(
+                        possible_amount / quantity,
+                        2
+                    )
+
+            else:
+
+                # Product line may contain package size
+                # before its actual price.
+                quantity = 1
+                unit_price = possible_amount
+
+        # --------------------------------------
+        # Two values: Quantity and Amount
+        # Example: Milk 2 60
+        # --------------------------------------
+
+        elif len(values) == 2:
+
+            possible_qty = values[0]
+            amount = values[1]
+
+            if (
+                possible_qty > 0
+                and possible_qty.is_integer()
+                and possible_qty <= 100
+            ):
+
+                quantity = int(possible_qty)
+
+                unit_price = round(
+                    amount / quantity,
+                    2
+                )
+
+            else:
+
+                quantity = 1
+                unit_price = amount
+
+        # --------------------------------------
+        # One value: Amount only
+        # Example: Bread 40
+        # --------------------------------------
+
+        elif len(values) == 1:
+
+            quantity = 1
+            unit_price = values[0]
+
+        else:
+
+            # No price found.
+            # Do not create an incorrect row.
             continue
 
+        if unit_price < 0:
+            continue
+
+        # --------------------------------------
+        # Store each product line separately
+        # --------------------------------------
+
         rows.append({
-            "Product": matched,
+            "Product": matched_product,
             "Quantity": quantity,
-            "Unit Price": round(
-                amount / quantity,
-                2
-            )
+            "Unit Price": round(unit_price, 2)
         })
 
     return rows
 
 
-# ==================================================
-# 10. PDF REPORT GENERATION
-# ==================================================
+# ==========================================================
+# 13. PDF REPORT GENERATION
+# ==========================================================
 
 def create_pdf_report(
     analysis,
@@ -430,89 +698,62 @@ def create_pdf_report(
         fontName="Helvetica-Bold",
         fontSize=25,
         leading=30,
-        textColor=colors.HexColor("#176B3A"),
+        textColor=colors.HexColor("#176B45"),
         alignment=TA_CENTER,
         spaceAfter=8
-    )
-
-    subtitle_style = ParagraphStyle(
-        "EcoSubtitle",
-        parent=styles["Normal"],
-        fontSize=9,
-        leading=14,
-        textColor=colors.HexColor("#56745F"),
-        alignment=TA_CENTER,
-        spaceAfter=8
-    )
-
-    heading_style = ParagraphStyle(
-        "EcoHeading",
-        parent=styles["Heading2"],
-        fontName="Helvetica-Bold",
-        fontSize=13,
-        textColor=colors.HexColor("#176B3A"),
-        spaceBefore=16,
-        spaceAfter=9
     )
 
     normal_style = ParagraphStyle(
         "EcoNormal",
         parent=styles["BodyText"],
         fontSize=9,
-        leading=14,
-        textColor=colors.HexColor("#334155")
+        leading=14
     )
 
     cell_style = ParagraphStyle(
         "EcoCell",
         parent=styles["BodyText"],
         fontSize=7,
-        leading=9,
-        textColor=colors.HexColor("#334155")
+        leading=9
+    )
+
+    heading_style = ParagraphStyle(
+        "EcoHeading",
+        parent=styles["Heading2"],
+        fontSize=13,
+        textColor=colors.HexColor("#176B45"),
+        spaceBefore=16,
+        spaceAfter=9
     )
 
     story = []
 
     story.append(
-        Paragraph(
-            "ECORECEIPT AI",
-            title_style
-        )
+        Paragraph("ECORECEIPT AI", title_style)
     )
 
     story.append(
         Paragraph(
             "Smart Receipt Analysis for Environmental Impact Assessment",
-            subtitle_style
-        )
-    )
-
-    story.append(
-        Paragraph(
-            "<b>SUSTAINABILITY REPORT</b>",
             ParagraphStyle(
-                "ReportLabel",
+                "Subtitle",
                 parent=styles["Normal"],
                 alignment=TA_CENTER,
-                fontSize=12,
-                textColor=colors.HexColor("#166534"),
-                spaceAfter=8
+                fontSize=9,
+                textColor=colors.HexColor("#56745F")
             )
         )
     )
 
-    report_date = datetime.now().strftime(
-        "%d-%m-%Y | %I:%M %p"
-    )
+    story.append(Spacer(1, 15))
 
     story.append(
         Paragraph(
-            f"Generated on: {report_date}",
-            subtitle_style
+            "Generated on: " +
+            datetime.now().strftime("%d-%m-%Y %I:%M %p"),
+            normal_style
         )
     )
-
-    story.append(Spacer(1, 18))
 
     story.append(
         Paragraph(
@@ -550,7 +791,7 @@ def create_pdf_report(
 
     summary_table = Table(
         summary_data,
-        colWidths=[130, 95, 130, 150]
+        colWidths=[120, 90, 110, 150]
     )
 
     summary_table.setStyle(
@@ -584,13 +825,7 @@ def create_pdf_report(
                 "PADDING",
                 (0, 0),
                 (-1, -1),
-                9
-            ),
-            (
-                "VALIGN",
-                (0, 0),
-                (-1, -1),
-                "MIDDLE"
+                8
             )
         ])
     )
@@ -608,8 +843,8 @@ def create_pdf_report(
         "Product",
         "Qty",
         "Total Price",
-        "Carbon (kg)",
-        "Waste (g)",
+        "Carbon",
+        "Waste",
         "Eco Alternative"
     ]]
 
@@ -632,7 +867,7 @@ def create_pdf_report(
 
     product_table = Table(
         table_data,
-        colWidths=[85, 30, 65, 65, 60, 195],
+        colWidths=[85, 30, 65, 55, 55, 175],
         repeatRows=1
     )
 
@@ -642,7 +877,7 @@ def create_pdf_report(
                 "BACKGROUND",
                 (0, 0),
                 (-1, 0),
-                colors.HexColor("#176B3A")
+                colors.HexColor("#176B45")
             ),
             (
                 "TEXTCOLOR",
@@ -679,7 +914,7 @@ def create_pdf_report(
                 "PADDING",
                 (0, 0),
                 (-1, -1),
-                6
+                5
             ),
             (
                 "ROWBACKGROUNDS",
@@ -704,17 +939,10 @@ def create_pdf_report(
 
     for _, row in analysis.iterrows():
 
-        product_name = escape(
-            str(row["Product"])
-        )
-
-        alternative = escape(
-            str(row["Eco_Alternative"])
-        )
-
         story.append(
             Paragraph(
-                f"<b>{product_name}</b> - {alternative}",
+                f"<b>{escape(str(row['Product']))}</b> - "
+                f"{escape(str(row['Eco_Alternative']))}",
                 normal_style
             )
         )
@@ -728,53 +956,13 @@ def create_pdf_report(
         )
     )
 
-    if green_score >= 80:
-
-        score_message = (
-            "Excellent! Your shopping list has a high Green Score. "
-            "Continue choosing products with lower estimated impact."
-        )
-
-    elif green_score >= 60:
-
-        score_message = (
-            "Good effort! Explore EcoSwap recommendations to improve "
-            "your shopping sustainability."
-        )
-
-    elif green_score >= 40:
-
-        score_message = (
-            "There is room to improve your shopping sustainability. "
-            "Consider alternatives with lower estimated impact."
-        )
-
-    else:
-
-        score_message = (
-            "Review the suggested EcoSwap alternatives and consider "
-            "more sustainable shopping choices."
-        )
-
     story.append(
         Paragraph(
-            score_message,
+            "Your estimated Green Score is "
+            f"<b>{green_score}/100</b>. "
+            "Review the EcoSwap recommendations to explore "
+            "lower-impact shopping alternatives.",
             normal_style
-        )
-    )
-
-    story.append(Spacer(1, 20))
-
-    story.append(
-        Paragraph(
-            "<b>YOUR SHOPPING CHOICES CAN MAKE A DIFFERENCE!</b>",
-            ParagraphStyle(
-                "FinalMessage",
-                parent=styles["Normal"],
-                alignment=TA_CENTER,
-                fontSize=11,
-                textColor=colors.HexColor("#166534")
-            )
         )
     )
 
@@ -786,53 +974,11 @@ def create_pdf_report(
             "are illustrative demo estimates based on the project's "
             "product database. They are not verified product-specific "
             "environmental measurements.</i>",
-            styles["Italic"]
+            normal_style
         )
     )
 
-    def add_footer(canvas, document):
-
-        canvas.saveState()
-
-        canvas.setStrokeColor(
-            colors.HexColor("#BBF7D0")
-        )
-
-        canvas.line(
-            30,
-            30,
-            A4[0] - 30,
-            30
-        )
-
-        canvas.setFont(
-            "Helvetica",
-            8
-        )
-
-        canvas.setFillColor(
-            colors.HexColor("#64748B")
-        )
-
-        canvas.drawString(
-            30,
-            18,
-            "EcoReceipt AI | Sustainability Report"
-        )
-
-        canvas.drawRightString(
-            A4[0] - 30,
-            18,
-            f"Page {document.page}"
-        )
-
-        canvas.restoreState()
-
-    doc.build(
-        story,
-        onFirstPage=add_footer,
-        onLaterPages=add_footer
-    )
+    doc.build(story)
 
     pdf_data = buffer.getvalue()
 
@@ -841,97 +987,142 @@ def create_pdf_report(
     return pdf_data
 
 
-# ==================================================
-# 11. APPLICATION HEADER
-# ==================================================
+# ==========================================================
+# 14. APPLICATION HEADER
+# ==========================================================
 
 st.html("""
 <div style="
     display:flex;
+    justify-content:space-between;
     align-items:center;
-    gap:12px;
-    margin-bottom:8px;
+    flex-wrap:wrap;
+    gap:15px;
+    padding:8px 0 18px 0;
 ">
-    <span style="font-size:32px;">🌱</span>
 
-    <span style="
-        font-size:27px;
-        font-weight:800;
-        color:#176B3A;
+    <div style="display:flex;align-items:center;gap:12px;">
+
+        <div style="
+            width:48px;
+            height:48px;
+            border-radius:14px;
+            background:linear-gradient(135deg,#176B45,#35A76A);
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            font-size:27px;
+        ">
+            🌱
+        </div>
+
+        <div>
+
+            <div style="
+                color:#153F2C;
+                font-size:25px;
+                font-weight:800;
+            ">
+                EcoReceipt AI
+            </div>
+
+            <div style="
+                color:#718477;
+                font-size:11px;
+                letter-spacing:1px;
+            ">
+                SMART SUSTAINABLE SHOPPING
+            </div>
+
+        </div>
+
+    </div>
+
+    <div style="
+        background:#E4F4E9;
+        padding:9px 15px;
+        border-radius:30px;
+        color:#176B45;
+        font-size:12px;
+        font-weight:700;
     ">
-        EcoReceipt AI
-    </span>
-</div>
+        ♻️ SHOP SMART • LIVE GREEN
+    </div>
 
-<p style="
-    color:#64748B;
-    font-size:14px;
-    margin-top:0;
-">
-    Smart Receipt Analysis for Environmental Impact Assessment
-    and Sustainable Shopping Recommendations
-</p>
+</div>
 """)
 
 st.divider()
 
 
-# ==================================================
-# 12. SIDEBAR NAVIGATION
-# ==================================================
+# ==========================================================
+# 15. SIDEBAR NAVIGATION
+# ==========================================================
 
-pages = [
-    "Home",
-    "Receipt Scanner",
-    "Green Dashboard",
-    "Receipt History",
-    "About"
-]
+with st.sidebar:
 
-if st.session_state["next_page"] not in pages:
-    st.session_state["next_page"] = "Home"
-
-page = st.sidebar.radio(
-    "Navigation",
-    pages,
-    index=pages.index(
-        st.session_state["next_page"]
+    st.markdown(
+        "<h2 style='color:white;text-align:center;'>🌱 EcoReceipt AI</h2>",
+        unsafe_allow_html=True
     )
-)
 
-st.session_state["next_page"] = page
+    st.markdown("---")
+
+    pages = [
+        "Home",
+        "Receipt Scanner",
+        "Green Dashboard",
+        "Receipt History",
+        "About"
+    ]
+
+    if st.session_state["next_page"] not in pages:
+        st.session_state["next_page"] = "Home"
+
+    page = st.radio(
+        "Navigation",
+        pages,
+        index=pages.index(
+            st.session_state["next_page"]
+        ),
+        label_visibility="collapsed"
+    )
+
+    st.session_state["next_page"] = page
+
+    st.markdown("---")
+
+    st.caption("🌍 Small choices. Greener future.")
+    st.caption("EcoReceipt AI | Project Edition")
 
 
-# ==================================================
-# 13. HOME PAGE
-# ==================================================
+# ==========================================================
+# 16. HOME PAGE
+# ==========================================================
 
 if page == "Home":
 
-    # HERO SECTION
-
     st.html("""
     <div style="
-        background:linear-gradient(120deg,#123D2B,#247A4B);
-        padding:55px 40px;
-        border-radius:22px;
+        background:linear-gradient(120deg,#103D2C,#176B45,#268A55);
+        padding:55px 45px;
+        border-radius:24px;
         margin-bottom:30px;
     ">
 
-        <p style="
-            color:#B9E7C8;
-            font-size:14px;
-            font-weight:600;
-            letter-spacing:2px;
+        <div style="
+            color:#BDE9CB;
+            font-size:12px;
+            font-weight:700;
+            letter-spacing:3px;
         ">
             SMART • GREEN • SUSTAINABLE
-        </p>
+        </div>
 
         <h1 style="
-            color:#FFFFFF;
-            font-size:42px;
-            line-height:1.2;
-            margin:15px 0;
+            color:white !important;
+            font-size:46px;
+            line-height:1.15;
         ">
             Shop Smart.<br>
             Live Green.
@@ -939,162 +1130,93 @@ if page == "Home":
 
         <p style="
             color:#E0F2E6;
-            font-size:17px;
+            font-size:16px;
+            line-height:1.8;
             max-width:650px;
-            line-height:1.7;
         ">
-            Understand the environmental impact of your
-            shopping and discover sustainable alternatives
+            Understand the environmental impact of everyday
+            purchases and discover better shopping choices
             with EcoReceipt AI.
         </p>
 
     </div>
     """)
 
-    # FEATURES
-
-    st.markdown(
-        "## Your Sustainable Shopping Assistant"
-    )
+    st.markdown("## Your Sustainable Shopping Assistant")
 
     col1, col2, col3 = st.columns(3)
 
-    features = [
-        (
-            "♻️",
-            "Receipt Analysis",
-            "Scan shopping receipts and identify purchased products."
-        ),
-        (
-            "🌍",
-            "Impact Analysis",
-            "Explore estimated carbon footprint and packaging waste."
-        ),
-        (
-            "🌱",
-            "EcoSwap",
-            "Discover greener alternatives for everyday products."
-        )
-    ]
-
-    for column, feature in zip(
-        [col1, col2, col3],
-        features
-    ):
-
-        with column:
-
-            st.html(f"""
-            <div style="
-                background:white;
-                padding:25px;
-                border-radius:16px;
-                border:1px solid #E5EBE3;
-                min-height:190px;
-                box-shadow:0 3px 12px rgba(20,60,35,0.05);
-            ">
-
-                <div style="font-size:32px;">
-                    {feature[0]}
-                </div>
-
-                <h3 style="color:#173F2D;">
-                    {feature[1]}
-                </h3>
-
-                <p style="
-                    color:#64748B;
-                    line-height:1.6;
-                ">
-                    {feature[2]}
-                </p>
-
-            </div>
-            """)
-
-    st.write("")
-
-    # HOW IT WORKS
-
-    st.markdown("## How EcoReceipt AI Works")
-
-    step1, step2, step3 = st.columns(3)
-
-    with step1:
-
-        st.markdown("### 01 — Upload")
-
-        st.write(
-            "Upload your shopping receipt."
+    with col1:
+        st.info(
+            "📸 **Receipt Analysis**\n\n"
+            "Scan receipts and identify purchased products."
         )
 
-    with step2:
-
-        st.markdown("### 02 — Analyze")
-
-        st.write(
-            "Calculate estimated environmental impact."
+    with col2:
+        st.info(
+            "🌍 **Impact Analysis**\n\n"
+            "Understand estimated carbon footprint and packaging waste."
         )
 
-    with step3:
-
-        st.markdown("### 03 — Improve")
-
-        st.write(
-            "Explore sustainable alternatives using EcoSwap."
+    with col3:
+        st.info(
+            "♻️ **EcoSwap**\n\n"
+            "Discover sustainable product alternatives."
         )
 
     st.divider()
 
-    # CALL TO ACTION
+    st.markdown("## How It Works")
 
-    st.html("""
-    <div style="
-        background:#E8F5E9;
-        padding:25px;
-        border-radius:16px;
-        text-align:center;
-    ">
+    step1, step2, step3 = st.columns(3)
 
-        <h2 style="color:#176B3A;">
-            Make Every Purchase Count!
-        </h2>
+    with step1:
+        st.success("01 — Upload\n\nUpload your receipt.")
 
-        <p style="color:#56745F;">
-            Start your sustainable shopping journey today.
-        </p>
+    with step2:
+        st.info("02 — Analyze\n\nUnderstand product impact.")
 
-    </div>
-    """)
+    with step3:
+        st.success("03 — Improve\n\nExplore greener alternatives.")
 
-    st.write("")
+    st.divider()
+
+    st.markdown("### 🌿 Make Every Purchase Count!")
+
+    st.write(
+        "Small shopping choices can contribute to a greener future."
+    )
 
     if st.button(
-        "Open Receipt Scanner →",
+        "Start Analyzing My Receipt →",
         type="primary",
         width="stretch"
     ):
 
         st.session_state["next_page"] = "Receipt Scanner"
-
         st.rerun()
 
 
-# ==================================================
-# 14. RECEIPT SCANNER
-# ==================================================
+# ==========================================================
+# 17. RECEIPT SCANNER
+# ==========================================================
 
 elif page == "Receipt Scanner":
 
     st.title("📸 Receipt Scanner")
 
-    st.write(
-        "Upload your shopping receipt or add products manually."
+    st.caption(
+        "Upload your shopping receipt and extract product details automatically."
+    )
+
+    st.info(
+        "Upload a receipt image or PDF. "
+        "You can also add products manually."
     )
 
     uploaded_file = st.file_uploader(
-        "Upload Receipt Image",
-        type=["jpg", "jpeg", "png"],
+        "Upload Receipt Image or PDF",
+        type=["jpg", "jpeg", "png", "pdf"],
         key="receipt_uploader"
     )
 
@@ -1102,55 +1224,116 @@ elif page == "Receipt Scanner":
 
         try:
 
-            image = Image.open(
-                uploaded_file
-            ).convert("RGB")
+            is_pdf = uploaded_file.name.lower().endswith(".pdf")
 
-            st.image(
-                image,
-                caption="Uploaded Receipt",
-                width=450
-            )
+            if is_pdf:
 
-            if st.button(
-                "Scan Receipt",
-                type="primary"
-            ):
+                if not PDF_AVAILABLE:
 
-                with st.spinner(
-                    "Scanning receipt..."
-                ):
-
-                    extracted_text = scan_receipt(image)
-
-                    st.session_state["ocr_text"] = extracted_text
-
-                    detected = extract_products(
-                        extracted_text
+                    st.error(
+                        "PDF scanning requires PyMuPDF. "
+                        "Run: pip install pymupdf"
                     )
 
-                    if detected:
+                else:
 
-                        st.session_state["receipt_items"] = (
-                            pd.DataFrame(detected).reindex(
+                    if st.button(
+                        "🔍 Scan PDF Receipt",
+                        type="primary"
+                    ):
+
+                        with st.spinner("Reading PDF pages..."):
+
+                            extracted_text = scan_pdf_receipt(
+                                uploaded_file
+                            )
+
+                            st.session_state["ocr_text"] = extracted_text
+
+                            detected = extract_products(
+                                extracted_text
+                            )
+
+                            if detected:
+
+                                st.session_state["receipt_items"] = (
+                                    pd.DataFrame(detected)
+                                )
+
+                                st.session_state["editor_version"] += 1
+
+                                st.success(
+                                    f"{len(detected)} product line(s) detected!"
+                                )
+
+                            else:
+
+                                st.session_state["receipt_items"] = pd.DataFrame(
+                                    columns=[
+                                        "Product",
+                                        "Quantity",
+                                        "Unit Price"
+                                    ]
+                                )
+
+                                st.warning(
+                                    "No known product lines detected. "
+                                    "Check the OCR text or add products manually."
+                                )
+
+            else:
+
+                image = Image.open(
+                    uploaded_file
+                ).convert("RGB")
+
+                st.image(
+                    image,
+                    caption="Uploaded Receipt",
+                    width=450
+                )
+
+                if st.button(
+                    "🔍 Scan Receipt",
+                    type="primary"
+                ):
+
+                    with st.spinner("Analyzing your receipt..."):
+
+                        extracted_text = scan_receipt(image)
+
+                        st.session_state["ocr_text"] = extracted_text
+
+                        detected = extract_products(
+                            extracted_text
+                        )
+
+                        if detected:
+
+                            st.session_state["receipt_items"] = (
+                                pd.DataFrame(detected)
+                            )
+
+                            st.session_state["editor_version"] += 1
+
+                            st.success(
+                                f"{len(detected)} product line(s) detected!"
+                            )
+
+                        else:
+
+                            st.session_state["receipt_items"] = pd.DataFrame(
                                 columns=[
                                     "Product",
                                     "Quantity",
                                     "Unit Price"
                                 ]
                             )
-                        )
 
-                        st.success(
-                            f"{len(detected)} product(s) detected successfully!"
-                        )
-
-                    else:
-
-                        st.warning(
-                            "No known products detected. "
-                            "Please add products manually."
-                        )
+                            st.warning(
+                                "No known product lines detected. "
+                                "Check the OCR text or add products manually."
+                            )
 
         except Exception as e:
 
@@ -1161,16 +1344,17 @@ elif page == "Receipt Scanner":
     if st.session_state["ocr_text"]:
 
         with st.expander(
-            "View Extracted Receipt Text"
+            "📄 View Extracted Receipt Text",
+            expanded=False
         ):
 
-            st.text(
-                st.session_state["ocr_text"]
+            st.text_area(
+                "OCR Output",
+                st.session_state["ocr_text"],
+                height=250
             )
 
     st.divider()
-
-    # MANUAL ENTRY
 
     st.subheader("🛒 Add Products Manually")
 
@@ -1200,11 +1384,14 @@ elif page == "Receipt Scanner":
         ].iloc[0]
     )
 
-    st.write(
-        f"Unit Price: ₹{price:.2f}"
+    st.info(
+        f"Selected product unit price: ₹{price:.2f}"
     )
 
-    if st.button("Add Product"):
+    if st.button(
+        "➕ Add Product",
+        type="primary"
+    ):
 
         new_row = pd.DataFrame([{
             "Product": selected_product,
@@ -1220,24 +1407,26 @@ elif page == "Receipt Scanner":
             ignore_index=True
         )
 
-        st.success(
-            "Product added successfully!"
-        )
+        st.session_state["editor_version"] += 1
+
+        st.success("Product added successfully!")
 
     st.divider()
-
-    # RECEIPT VERIFICATION
 
     st.subheader("🧾 Verify Receipt Items")
 
     if not st.session_state["receipt_items"].empty:
+
+        editor_key = (
+            f"receipt_editor_{st.session_state['editor_version']}"
+        )
 
         edited = st.data_editor(
             st.session_state["receipt_items"],
             num_rows="dynamic",
             width="stretch",
             hide_index=True,
-            key="receipt_editor"
+            key=editor_key
         )
 
         st.session_state["receipt_items"] = edited
@@ -1253,9 +1442,7 @@ elif page == "Receipt Scanner":
 
                 st.session_state["receipt_items"] = edited
 
-                st.success(
-                    "Receipt updated successfully!"
-                )
+                st.success("Receipt updated successfully!")
 
         with col2:
 
@@ -1274,22 +1461,28 @@ elif page == "Receipt Scanner":
 
                 st.session_state["ocr_text"] = ""
 
+                st.session_state["editor_version"] += 1
+
                 st.rerun()
 
     else:
 
         st.info(
-            "Upload a receipt or add products manually."
+            "No products added yet. Upload a receipt or add products manually."
         )
 
 
-# ==================================================
-# 15. GREEN DASHBOARD
-# ==================================================
+# ==========================================================
+# 18. GREEN DASHBOARD
+# ==========================================================
 
 elif page == "Green Dashboard":
 
     st.title("🌿 Environmental Impact Dashboard")
+
+    st.caption(
+        "Explore the estimated environmental impact of your purchases."
+    )
 
     receipt_items = st.session_state["receipt_items"]
 
@@ -1325,7 +1518,6 @@ elif page == "Green Dashboard":
         receipt = receipt[
             (receipt["Quantity"] > 0)
             & (receipt["Unit Price"] >= 0)
-            & (receipt["Product"].isin(df["Product"]))
         ]
 
         if receipt.empty:
@@ -1336,12 +1528,24 @@ elif page == "Green Dashboard":
 
         else:
 
-            # PRODUCT ANALYSIS
-
             analysis = receipt.merge(
                 df,
                 on="Product",
                 how="left"
+            )
+
+            analysis["Carbon_kg"] = (
+                analysis["Carbon_kg"].fillna(0.15)
+            )
+
+            analysis["Packaging_Waste_g"] = (
+                analysis["Packaging_Waste_g"].fillna(5)
+            )
+
+            analysis["Eco_Alternative"] = (
+                analysis["Eco_Alternative"].fillna(
+                    "Choose a reusable or low-packaging alternative"
+                )
             )
 
             analysis["Total Price"] = (
@@ -1371,11 +1575,13 @@ elif page == "Green Dashboard":
                 analysis["Total Price"].sum()
             )
 
-            # GREEN SCORE
+            max_carbon = float(
+                df["Carbon_kg"].max()
+            )
 
-            max_carbon = df["Carbon_kg"].max()
-
-            max_waste = df["Packaging_Waste_g"].max()
+            max_waste = float(
+                df["Packaging_Waste_g"].max()
+            )
 
             scores = (
                 100
@@ -1389,88 +1595,110 @@ elif page == "Green Dashboard":
                 )
             ).clip(0, 100)
 
-            green_score = (
-                scores * analysis["Quantity"]
-            ).sum() / analysis["Quantity"].sum()
+            total_quantity = analysis["Quantity"].sum()
+
+            if total_quantity > 0:
+
+                green_score = (
+                    scores * analysis["Quantity"]
+                ).sum() / total_quantity
+
+            else:
+
+                green_score = 0
 
             green_score = round(
                 float(green_score),
                 1
             )
 
-            # METRICS
-
-            st.subheader("Your Shopping Impact")
+            st.markdown("### Your Shopping Overview")
 
             c1, c2, c3, c4 = st.columns(4)
 
             c1.metric(
-                "Total Spending",
+                "💰 Total Spending",
                 f"₹{spending:.2f}"
             )
 
             c2.metric(
-                "Carbon Footprint",
+                "🌍 Carbon Footprint",
                 f"{carbon:.2f} kg CO₂e"
             )
 
             c3.metric(
-                "Packaging Waste",
+                "📦 Packaging Waste",
                 f"{waste:.1f} g"
             )
 
             c4.metric(
-                "Green Score",
+                "🌱 Green Score",
                 f"{green_score}/100"
             )
 
             st.divider()
 
-            # GREEN SCORE VISUAL
-
-            st.subheader("🌱 Green Score")
+            st.subheader("🌱 Your Green Score")
 
             st.progress(
-                int(green_score)
+                int(max(0, min(100, green_score)))
             )
 
             st.caption(
                 f"Your estimated Green Score is {green_score}/100."
             )
 
+            if green_score >= 80:
+
+                st.success(
+                    "Excellent! Your shopping list has a high estimated Green Score."
+                )
+
+            elif green_score >= 60:
+
+                st.info(
+                    "Good effort! Explore sustainable alternatives to improve your score."
+                )
+
+            else:
+
+                st.warning(
+                    "Consider exploring more sustainable alternatives."
+                )
+
             st.divider()
 
-            # CHARTS
+            st.subheader("📊 Environmental Impact Analysis")
 
             col1, col2 = st.columns(2)
 
             with col1:
 
-                st.subheader("Carbon Footprint")
+                st.markdown("#### Carbon Footprint")
 
                 carbon_chart = analysis.groupby(
                     "Product"
                 )["Carbon Impact"].sum()
 
                 st.bar_chart(
-                    carbon_chart
+                    carbon_chart,
+                    color="#238653"
                 )
 
             with col2:
 
-                st.subheader("Packaging Waste")
+                st.markdown("#### Packaging Waste")
 
                 waste_chart = analysis.groupby(
                     "Product"
                 )["Packaging Waste"].sum()
 
                 st.bar_chart(
-                    waste_chart
+                    waste_chart,
+                    color="#77B98C"
                 )
 
             st.divider()
-
-            # PURCHASE SUMMARY
 
             st.subheader("🧾 Purchase Summary")
 
@@ -1491,9 +1719,13 @@ elif page == "Green Dashboard":
                 hide_index=True
             )
 
-            # ECOSWAP
+            st.divider()
 
-            st.subheader("🌱 EcoSwap Recommendations")
+            st.subheader("♻️ EcoSwap Recommendations")
+
+            st.caption(
+                "Discover sustainable alternatives for your purchased products."
+            )
 
             recommendations = analysis[
                 [
@@ -1515,11 +1747,7 @@ elif page == "Green Dashboard":
 
             st.divider()
 
-            # DOWNLOAD REPORTS
-
-            st.subheader(
-                "📄 Download Sustainability Reports"
-            )
+            st.subheader("📄 Download Sustainability Reports")
 
             pdf_report = create_pdf_report(
                 analysis,
@@ -1529,28 +1757,34 @@ elif page == "Green Dashboard":
                 green_score
             )
 
-            st.download_button(
-                "📥 Download PDF Report",
-                data=pdf_report,
-                file_name="EcoReceipt_Sustainability_Report.pdf",
-                mime="application/pdf",
-                type="primary"
-            )
+            col1, col2 = st.columns(2)
 
-            csv_report = analysis.to_csv(
-                index=False
-            ).encode("utf-8-sig")
+            with col1:
 
-            st.download_button(
-                "📊 Download CSV Report",
-                data=csv_report,
-                file_name="EcoReceipt_Report.csv",
-                mime="text/csv"
-            )
+                st.download_button(
+                    "📥 Download PDF Report",
+                    data=pdf_report,
+                    file_name="EcoReceipt_Sustainability_Report.pdf",
+                    mime="application/pdf",
+                    type="primary",
+                    width="stretch"
+                )
+
+            with col2:
+
+                csv_report = analysis.to_csv(
+                    index=False
+                ).encode("utf-8-sig")
+
+                st.download_button(
+                    "📊 Download CSV Report",
+                    data=csv_report,
+                    file_name="EcoReceipt_Report.csv",
+                    mime="text/csv",
+                    width="stretch"
+                )
 
             st.divider()
-
-            # SAVE RECEIPT HISTORY
 
             if st.button(
                 "💾 Save This Receipt to History",
@@ -1589,13 +1823,9 @@ elif page == "Green Dashboard":
 
                 history = load_receipt_history()
 
-                history.append(
-                    receipt_record
-                )
+                history.append(receipt_record)
 
-                save_receipt_history(
-                    history
-                )
+                save_receipt_history(history)
 
                 st.success(
                     "Receipt saved successfully!"
@@ -1607,21 +1837,24 @@ elif page == "Green Dashboard":
             )
 
 
-# ==================================================
-# 16. RECEIPT HISTORY
-# ==================================================
+# ==========================================================
+# 19. RECEIPT HISTORY
+# ==========================================================
 
 elif page == "Receipt History":
 
     st.title("🧾 Receipt History")
+
+    st.caption(
+        "View and manage your previously saved shopping receipts."
+    )
 
     history = load_receipt_history()
 
     if not history:
 
         st.info(
-            "No saved receipts yet. "
-            "Save a receipt from Green Dashboard."
+            "No saved receipts yet. Save a receipt from Green Dashboard."
         )
 
     else:
@@ -1630,8 +1863,6 @@ elif page == "Receipt History":
             f"{len(history)} saved receipt(s) found."
         )
 
-        # HISTORY CSV
-
         csv_rows = []
 
         for receipt_index, receipt in enumerate(
@@ -1639,10 +1870,7 @@ elif page == "Receipt History":
             start=1
         ):
 
-            for product in receipt.get(
-                "products",
-                []
-            ):
+            for product in receipt.get("products", []):
 
                 row = {
                     "Receipt No": receipt_index,
@@ -1659,9 +1887,7 @@ elif page == "Receipt History":
 
         if csv_rows:
 
-            history_df = pd.DataFrame(
-                csv_rows
-            )
+            history_df = pd.DataFrame(csv_rows)
 
             csv_data = history_df.to_csv(
                 index=False
@@ -1671,13 +1897,10 @@ elif page == "Receipt History":
                 "📥 Download History as CSV",
                 data=csv_data,
                 file_name="EcoReceipt_History.csv",
-                mime="text/csv",
-                width="stretch"
+                mime="text/csv"
             )
 
         st.divider()
-
-        # INDIVIDUAL RECEIPTS
 
         for index, item in enumerate(
             reversed(history)
@@ -1686,7 +1909,7 @@ elif page == "Receipt History":
             original_index = len(history) - 1 - index
 
             with st.expander(
-                f"Receipt {original_index + 1} - "
+                f"Receipt {original_index + 1} | "
                 f"{item.get('date', 'Unknown date')}"
             ):
 
@@ -1720,9 +1943,7 @@ elif page == "Receipt History":
 
                 if not receipt_details.empty:
 
-                    st.subheader(
-                        "Complete Receipt Details"
-                    )
+                    st.subheader("Complete Receipt Details")
 
                     st.dataframe(
                         receipt_details,
@@ -1730,9 +1951,7 @@ elif page == "Receipt History":
                         hide_index=True
                     )
 
-                    st.subheader(
-                        "EcoSwap Suggestions"
-                    )
+                    st.subheader("EcoSwap Suggestions")
 
                     for _, product_row in receipt_details.iterrows():
 
@@ -1743,15 +1962,9 @@ elif page == "Receipt History":
 
         st.divider()
 
-        # DELETE HISTORY
+        st.subheader("🗑️ Manage Receipt History")
 
-        st.subheader(
-            "🗑️ Manage Receipt History"
-        )
-
-        if st.button(
-            "Delete All Receipt History"
-        ):
+        if st.button("Delete All Receipt History"):
 
             st.session_state[
                 "confirm_delete_history"
@@ -1792,69 +2005,105 @@ elif page == "Receipt History":
                     st.rerun()
 
 
-# ==================================================
-# 17. ABOUT PAGE
-# ==================================================
+# ==========================================================
+# 20. ABOUT PAGE
+# ==========================================================
 
 elif page == "About":
 
     st.title("🌱 About EcoReceipt AI")
 
-    st.html("""
-    <div style="
-        background:linear-gradient(120deg,#123D2B,#247A4B);
-        padding:30px;
-        border-radius:18px;
-        color:white;
-    ">
-
-        <h2 style="color:white;">
-            Building a Greener Shopping Future
-        </h2>
-
-        <p style="
-            color:#E0F2E6;
-            line-height:1.7;
-        ">
-            EcoReceipt AI analyses shopping receipts and helps users
-            understand estimated environmental impact while exploring
-            more sustainable shopping alternatives.
-        </p>
-
-    </div>
-    """)
-
-    st.subheader("Main Features")
-
-    st.markdown("""
-    - Automatic receipt text extraction using OCR
-    - Product identification
-    - Carbon footprint estimation
-    - Packaging waste analysis
-    - Green Score calculation
-    - Eco-friendly recommendations
-    - Downloadable PDF Sustainability Report
-    - CSV Report Download
-    - Permanent Receipt History
-    - Individual Receipt Details
-    - Download Receipt History as CSV
-    """)
-
-    st.subheader("Technologies Used")
-
-    st.markdown("""
-    - Python
-    - Streamlit
-    - Pandas
-    - Tesseract OCR
-    - ReportLab
-    - JSON
-    """)
-
-    st.success(
-        "Building a greener shopping future!"
-    )
-
     st.caption(
-        "EcoReceipt AI – Shop Smart. Live Green."
+        "Technology for smarter and more sustainable shopping decisions."
     )
+
+    st.markdown("""
+    ### Building a Greener Shopping Future
+
+    EcoReceipt AI analyses shopping receipts and helps users
+    understand estimated environmental impact while exploring
+    more sustainable shopping alternatives.
+
+    It encourages informed purchasing decisions through
+    technology and environmental awareness.
+    """)
+
+    st.divider()
+
+    st.subheader("✨ Main Features")
+
+    feature_list = [
+        "Automatic receipt text extraction using OCR",
+        "Product identification",
+        "Carbon footprint estimation",
+        "Packaging waste analysis",
+        "Green Score calculation",
+        "Eco-friendly recommendations",
+        "Downloadable PDF Sustainability Report",
+        "CSV Report Download",
+        "Receipt History Management",
+        "Individual Receipt Details",
+        "Download Receipt History as CSV",
+        "Image and PDF receipt support"
+    ]
+
+    col1, col2 = st.columns(2)
+
+    for index, feature in enumerate(feature_list):
+
+        with (col1 if index % 2 == 0 else col2):
+
+            st.markdown(f"✓ {feature}")
+
+    st.divider()
+
+    st.subheader("💻 Technology Stack")
+
+    tech1, tech2, tech3 = st.columns(3)
+
+    with tech1:
+        st.info("🐍 **Python**\n\nCore Programming")
+
+    with tech2:
+        st.info("📊 **Streamlit**\n\nWeb Application")
+
+    with tech3:
+        st.info("🤖 **Tesseract OCR**\n\nReceipt Text Extraction")
+
+    st.markdown("""
+    **Additional Technologies**
+
+    - Pandas – Data Processing
+    - ReportLab – PDF Report Generation
+    - JSON – Receipt History Storage
+    - Pillow – Image Processing
+    - PyMuPDF – PDF Reading
+    """)
+
+    st.divider()
+
+    st.markdown("### 🌱 Shop Smart. Live Green.")
+
+    st.write(
+        "EcoReceipt AI – Smart Receipt Analysis for a Sustainable Future."
+    )
+
+
+# ==========================================================
+# 21. APPLICATION FOOTER
+# ==========================================================
+
+st.divider()
+
+st.markdown("""
+<div style="
+    text-align:center;
+    padding:10px;
+    color:#718477;
+    font-size:12px;
+">
+    🌱 <b>EcoReceipt AI</b> | Shop Smart. Live Green.
+    <br>
+    Making shopping choices more environmentally aware.
+</div>
+""", unsafe_allow_html=True)

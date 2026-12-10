@@ -1,91 +1,55 @@
 [
     {
-        "date": "09-12-2026 09:34 PM",
-        "spending": 70.0,
-        "carbon": 0.29000000000000004,
-        "waste": 25.0,
-        "green_score": 58.4,
+        "date": "10-12-2026 10:53 PM",
+        "spending": 367.0,
+        "carbon": 1.0499999999999998,
+        "waste": 36.0,
+        "green_score": 38.8,
         "products": [
             {
-                "Product": "Plastic Water Bottle",
+                "Product": "Bread",
                 "Quantity": 1,
-                "Unit Price": 20.0,
-                "Total Price": 20.0,
-                "Carbon Impact": 0.15,
-                "Packaging Waste": 15,
-                "Eco_Alternative": "Reusable Water Bottle"
+                "Unit Price": 35.0,
+                "Total Price": 35.0,
+                "Carbon Impact": 0.2,
+                "Packaging Waste": 8,
+                "Eco_Alternative": "Fresh Local Bakery Bread"
             },
             {
-                "Product": "Banana",
+                "Product": "Milk Packet",
                 "Quantity": 1,
-                "Unit Price": 40.0,
-                "Total Price": 40.0,
-                "Carbon Impact": 0.12,
+                "Unit Price": 52.0,
+                "Total Price": 52.0,
+                "Carbon Impact": 0.2,
                 "Packaging Waste": 5,
-                "Eco_Alternative": "Local Grown Bananas"
+                "Eco_Alternative": "Reusable Milk Container"
             },
             {
-                "Product": "Paper Bag",
+                "Product": "Eggs",
                 "Quantity": 1,
-                "Unit Price": 10.0,
-                "Total Price": 10.0,
-                "Carbon Impact": 0.02,
+                "Unit Price": 72.0,
+                "Total Price": 72.0,
+                "Carbon Impact": 0.3,
+                "Packaging Waste": 3,
+                "Eco_Alternative": "Reusable Egg Container"
+            },
+            {
+                "Product": "Tomatoes",
+                "Quantity": 1,
+                "Unit Price": 28.0,
+                "Total Price": 28.0,
+                "Carbon Impact": 0.1,
                 "Packaging Waste": 5,
-                "Eco_Alternative": "Reusable Cloth Bag"
-            }
-        ]
-    },
-    {
-        "date": "10-12-2026 06:37 PM",
-        "spending": 100.0,
-        "carbon": 0.75,
-        "waste": 75.0,
-        "green_score": 30.0,
-        "products": [
-            {
-                "Product": "Plastic Water Bottle",
-                "Quantity": 1,
-                "Unit Price": 20.0,
-                "Total Price": 20.0,
-                "Carbon Impact": 0.15,
-                "Packaging Waste": 15,
-                "Eco_Alternative": "Reusable Water Bottle"
+                "Eco_Alternative": "Locally Grown Tomatoes"
             },
             {
-                "Product": "Plastic Water Bottle",
+                "Product": "Cooking Oil",
                 "Quantity": 1,
-                "Unit Price": 20.0,
-                "Total Price": 20.0,
-                "Carbon Impact": 0.15,
+                "Unit Price": 180.0,
+                "Total Price": 180.0,
+                "Carbon Impact": 0.25,
                 "Packaging Waste": 15,
-                "Eco_Alternative": "Reusable Water Bottle"
-            },
-            {
-                "Product": "Plastic Water Bottle",
-                "Quantity": 1,
-                "Unit Price": 20.0,
-                "Total Price": 20.0,
-                "Carbon Impact": 0.15,
-                "Packaging Waste": 15,
-                "Eco_Alternative": "Reusable Water Bottle"
-            },
-            {
-                "Product": "Plastic Water Bottle",
-                "Quantity": 1,
-                "Unit Price": 20.0,
-                "Total Price": 20.0,
-                "Carbon Impact": 0.15,
-                "Packaging Waste": 15,
-                "Eco_Alternative": "Reusable Water Bottle"
-            },
-            {
-                "Product": "Plastic Water Bottle",
-                "Quantity": 1,
-                "Unit Price": 20.0,
-                "Total Price": 20.0,
-                "Carbon Impact": 0.15,
-                "Packaging Waste": 15,
-                "Eco_Alternative": "Reusable Water Bottle"
+                "Eco_Alternative": "Refillable Cooking Oil"
             }
         ]
     }
